@@ -419,6 +419,7 @@ const careCats=CARE.q.category.ch.map(en);
 /* ---------- storage ---------- */
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 /* IT / admin: paste the Power Automate URL and register link here once, so officers don't need to. */
+const APP_VER='v1.5 · 16 Dec 2026';
 const PRESET={regEmail:'',hook:'',regLink:'',adminPin:'166542'};
 let ST=LS.get('hse.settings',{});ST=Object.assign({profile:{},regEmail:PRESET.regEmail,hook:PRESET.hook,careUrl:CARE.url,regLink:PRESET.regLink,sendPhotos:true,process:'',project:'',perFinding:true},ST);
 if(!ST.lockedId&&ST.profile&&ST.profile.empId&&ST.profile.name){ST.lockedId=ST.profile.empId;LS.set('hse.settings',ST)}
@@ -467,7 +468,7 @@ VIEWS.home=async()=>{
  const wk=addDays(today(),-6),thisWk=insp.filter(i=>i.date>=wk).length;
  const p=ST.profile;
  const groups={};FORMS.forEach(f=>(groups[f.g]=groups[f.g]||[]).push(f));
- app.innerHTML=`<section class="hero"><h2>${p.name?`Hi ${esc(p.name.split(' ')[0])}, what are you inspecting?`:'Pick a form, inspect, sign, submit.'}</h2><p>${FORMS.length} HSE-DT forms. Findings go to the master register and become CARE cards.</p>
+ app.innerHTML=`<section class="hero"><h2>${p.name?`Hi ${esc(p.name.split(' ')[0])}, what are you inspecting?`:'Pick a form, inspect, sign, submit.'}</h2><p>${FORMS.length} HSE-DT forms. Findings go to the master register and become CARE cards. <span style="opacity:.7">${APP_VER}</span></p>
  <div class="stats"><button class="stat" data-act="reg" data-tab="insp"><b>${thisWk}</b><span>Inspections, 7 days</span></button><button class="stat ${over.length?'alert':''}" data-act="reg" data-tab="acts"><b>${open.length}</b><span>Open actions${over.length?`, ${over.length} overdue`:''}</span></button><button class="stat" data-act="sync"><b>${unsynced}</b><span>${HOOK()||ST.regEmail?'Not sent to register':'Not sent (set up register)'}</span></button></div></section>
  ${p.name?'':`<div class="card"><h4>Who is inspecting?</h4><p class="mini" style="margin-top:0">Tick your name once. It fills every report and CARE card. You can change it in Settings.</p>${staffPick()}<button class="btn ghost" data-act="settings">Not in the list? Type your details</button></div>`}
  <div class="quick"><button class="btn red" data-act="newcare">New CARE card</button><button class="btn sec" data-act="reg" data-tab="acts">Corrective actions</button></div>
@@ -636,7 +637,7 @@ VIEWS.settings=async()=>{setHead('Settings','',true);const p=ST.profile;
  <label class="f"><span>Link to the register (Excel / SharePoint list) for the Register button</span><input class="in" data-st="regLink" value="${esc(ST.regLink)}" placeholder="https://zamil.sharepoint.com/…"></label>
  <div class="tools"><button class="chip ${ST.sendPhotos?'on':''}" data-act="tgl" data-k="sendPhotos">Send photos & signatures: ${ST.sendPhotos?'yes':'no'}</button><button class="chip" data-act="testhook">Test connection</button><button class="chip" data-act="sync">Send all unsent</button></div></div>
  <div class="card"><h4>CARE card</h4><label class="f"><span>CARE Microsoft Form link (update when a new weekly form is issued)</span><input class="in" data-st="careUrl" value="${esc(ST.careUrl)}"></label><div class="tools"><button class="chip ${ST.perFinding?'on':''}" data-act="tgl" data-k="perFinding">${ST.perFinding?'One CARE card per finding':'One combined CARE card per inspection'}</button><button class="chip" data-act="careReset">Reset to original link</button></div></div>
- <div class="card"><h4>Data on this phone</h4><div class="tools"><button class="chip" data-act="backup">Back up all data</button><button class="chip" data-act="restore">Restore backup</button><button class="chip" data-act="wipe" style="color:var(--red)">Delete all data</button></div><p class="mini">Inspections are kept on this phone even when offline and are sent to the register when a connection is available.</p></div>`};
+ <div class="card"><h4>Data on this phone</h4><div class="tools"><button class="chip" data-act="backup">Back up all data</button><button class="chip" data-act="restore">Restore backup</button><button class="chip" data-act="wipe" style="color:var(--red)">Delete all data</button></div><p class="mini"><b>App version ${APP_VER}</b></p><p class="mini">Inspections are kept on this phone even when offline and are sent to the register when a connection is available.</p></div>`};
 
 /* ---------- report ---------- */
 async function printReport(ref){const r=await DB.get('insp',ref),f=byId[r.formId],acts=(await DB.all('acts')).filter(a=>a.ref==ref);
