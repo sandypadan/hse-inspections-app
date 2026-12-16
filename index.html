@@ -839,7 +839,7 @@ const careCats=CARE.q.category.ch.map(en);
 /* ---------- storage ---------- */
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 /* IT / admin: paste the Power Automate URL and register link here once, so officers don't need to. */
-const APP_VER='v2.0 · 16 Dec 2026';
+const APP_VER='v2.1 · 16 Dec 2026';
 const PRESET={regEmail:'Mohammed.Hasheem@zamilshipyards.com',regCc:'Sandy.Adan@zamilshipyards.com',presetVer:2,hook:'',regLink:'',adminPin:'166542'};
 let ST=LS.get('hse.settings',{});ST=Object.assign({profile:{},regEmail:PRESET.regEmail,hook:PRESET.hook,careUrl:CARE.url,regLink:PRESET.regLink,sendPhotos:true,process:'',project:'',perFinding:true},ST);
 if((ST.presetVer||0)<PRESET.presetVer){ST.regEmail=PRESET.regEmail;ST.regCc=PRESET.regCc;ST.presetVer=PRESET.presetVer;LS.set('hse.settings',ST)}
@@ -965,7 +965,7 @@ async function finalize(){
  const cnt={total:its.length,pass:0,fail:fs.length,na:0};its.forEach(i=>{const a=d.ans[i.k];const c=a?.v&&(scaleOf(i).find(s=>s[0]==a.v)||[])[1];if(c=='p')cnt.pass++;if(c=='n')cnt.na++});
  const rec={id:ref,ref,formId:F.id,formTitle:F.t,date:g.date,time:g.time,location:g.location,area:g.area,process:g.process,project:g.project,inspector:g.inspector,empId:g.empId,position:p.position||'',fields:d.fields,ans:d.ans,rows:d.rows,comments:d.comments,photos:d.photos,sig:d.sig,sig2n:d.sig2n,sig2:d.sig2,counts:cnt,submitted:new Date().toISOString(),synced:false,findings:fs.map(f=>f.k)};
  const acts=fs.map((f,i)=>({id:`${ref}-${pad(i+1)}`,ref,formId:F.id,formTitle:F.t,section:f.sec,item:f.item,answer:f.ans,finding:f.c,photos:f.ph,priority:f.pr,location:[g.area,g.location].filter(Boolean).join(' – '),date:g.date,inspector:g.inspector,dept:'',owner:'',due:addDays(g.date,f.pr=='High'?2:f.pr=='Low'?14:7),status:'Open',closeNote:'',closePhotos:[],closedOn:'',dirty:false,careCat:F.care||'Work Environment',care:f.care}));
- await DB.put('insp',rec);for(const a of acts)await DB.put('acts',a);
+ {const base=fileBase(rec),same=(await DB.all('insp')).filter(x=>x.ref!=rec.ref&&fileBase(x)==base).length;rec.file=same?base+'_'+(same+1):base}await DB.put('insp',rec);for(const a of acts)await DB.put('acts',a);
  const cards=[];const ca=acts.filter(a=>a.care);
  if(ca.length){if(ST.perFinding)ca.forEach(a=>cards.push(cardFrom(rec,[a])));else cards.push(cardFrom(rec,ca))}
  for(const c of cards)await DB.put('cards',c);
@@ -1078,7 +1078,7 @@ async function renderReport(ref){const r=await DB.get('insp',ref),f=byId[r.formI
  const hd=`<div class="dh"><img class="bn" src="${BANNER}" alt="Zamil Shipyards"><div class="nm"><span>${esc(f.t.toUpperCase())}</span><span>${esc(r.formId)}</span></div></div>`,ft=`<div class="df"><div class="r1"><span>${dc[0]?'Revision '+esc(dc[0]):''}</span><span>${dc[1]?'Issue Date '+esc(dc[1]):''}</span><span>Page 1</span></div><div class="r2">This copy is controlled. Uncontrolled if printed without a stamp.</div></div>`;
  const P=$('#print');P.innerHTML=`<div class="pg">${hd}${h}${ft}</div>`;fitPage(P);
  return r}
-async function printReport(ref){const r=await renderReport(ref);const t0=document.title;document.title=r.ref;const back=()=>{document.title=t0;window.removeEventListener('afterprint',back)};window.addEventListener('afterprint',back);setTimeout(back,60000);
+async function printReport(ref){const r=await renderReport(ref);const t0=document.title;document.title=fileOf(r);const back=()=>{document.title=t0;window.removeEventListener('afterprint',back)};window.addEventListener('afterprint',back);setTimeout(back,60000);
  try{window.print()}catch(e){toast('Printing is not available here')}}
 /* shrink the report so it always prints on one A4 page (190 x 277 mm printable) */
 function fitPage(P){const pg=P.firstElementChild,W=718,H=1000;P.classList.add('measure');pg.style.zoom=1;pg.style.minHeight='';pg.style.width=W+'px';let z=1;
@@ -1090,12 +1090,15 @@ async function shareTxt(ref){const r=await DB.get('insp',ref),acts=(await DB.all
 
 /* ---------- sync ---------- */
 function payload(r,acts){const ph=ST.sendPhotos;const f=byId[r.formId];
- return{type:'inspection',app:'HSE Focus Inspections',ref:r.ref,formId:r.formId,formTitle:r.formTitle,date:r.date,time:r.time,area:r.area,location:r.location,process:r.process,project:r.project,inspector:r.inspector,employeeId:r.empId,position:r.position,submittedAt:r.submitted,itemsTotal:r.counts.total,passed:r.counts.pass,findings:r.counts.fail,notApplicable:r.counts.na,comments:r.comments,secondSignatory:r.sig2n,
+ return{type:'inspection',app:'HSE Focus Inspections',ref:r.ref,formId:r.formId,formTitle:r.formTitle,date:r.date,time:r.time,area:r.area,location:r.location,process:r.process,project:r.project,inspector:r.inspector,employeeId:r.empId,position:r.position,submittedAt:r.submitted,reportFile:fileOf(r)+'.pdf',itemsTotal:r.counts.total,passed:r.counts.pass,findings:r.counts.fail,notApplicable:r.counts.na,comments:r.comments,secondSignatory:r.sig2n,
  fields:Object.entries(r.fields).map(([k,v])=>`${k}: ${v}`).join(' | '),
  answers:items(f).map(it=>({section:it.sec,item:it.t,result:r.ans[it.k]?.v||'',remark:r.ans[it.k]?.c||''})),
  rows:(f.tb||[]).flatMap((tb,ti)=>r.rows[ti].map(row=>({table:tb.n,values:tb.c.map((c,ci)=>`${parseC(c).label}: ${row[ci]||''}`).join(' | ')}))),
  actions:acts.map(actPayload),
  files:ph?[...(r.sig?[{name:r.ref+'_signature.png',content:r.sig.split(',')[1]}]:[]),...(r.sig2?[{name:r.ref+'_signature2.png',content:r.sig2.split(',')[1]}]:[]),...r.photos.map((p,i)=>({name:`${r.ref}_photo${i+1}.jpg`,content:p.split(',')[1]})),...acts.flatMap(a=>a.photos.map((p,i)=>({name:`${a.id}_finding${i+1}.jpg`,content:p.split(',')[1]})))]:[]}}
+/* report file name: DDMMYY_HSE-DT-xxx_FormNameCamel_EmployeeID */
+function fileBase(r){const d=(r.date||'').split('-');const dd=d.length==3?d[2]+d[1]+d[0].slice(2):'';const nm=(r.formTitle||'').split(/[^A-Za-z0-9]+/).filter(Boolean).map(w=>w[0].toUpperCase()+w.slice(1)).join('');return [dd,r.formId,nm,(r.empId||'').replace(/\D/g,'')].filter(Boolean).join('_')}
+const fileOf=r=>r.file||fileBase(r);
 let LASTMAIL={};
 function mailHref(subject,lines,obj){const body=lines.join('\n')+'\n\nDo not edit below this line.\nHSEJSON>>>'+JSON.stringify(obj)+'<<<HSEJSON';LASTMAIL={subject:'[HSE-REG] '+subject,body};return `mailto:${encodeURIComponent(ST.regEmail).replace(/%40/g,'@')}?${isEmail(ST.regCc)?'cc='+encodeURIComponent(ST.regCc).replace(/%40/g,'@')+'&':''}subject=${encodeURIComponent('[HSE-REG] '+subject)}&body=${encodeURIComponent(body)}`}
 /* build the one-page report as a real PDF file (no print dialog) */
@@ -1103,17 +1106,17 @@ async function reportPdf(ref){await renderReport(ref);const P=$('#print'),pg=P.f
  P.classList.add('snap');pg.style.zoom=1;pg.style.width=(718/z)+'px';
  try{const cv=await html2canvas(pg,{scale:Math.min(2.2,2/z+.2),backgroundColor:'#ffffff',logging:false,useCORS:true});
   const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4',compress:true});let w=190,h=cv.height*w/cv.width;if(h>277){h=277;w=cv.width*h/cv.height}
-  doc.addImage(cv.toDataURL('image/jpeg',.88),'JPEG',(210-w)/2,10,w,h);doc.setProperties({title:ref});return doc.output('blob')}
+  doc.addImage(cv.toDataURL('image/jpeg',.88),'JPEG',(210-w)/2,10,w,h);doc.setProperties({title:fileOf(await DB.get('insp',ref))});return doc.output('blob')}
  finally{P.classList.remove('snap');pg.style.zoom=z;pg.style.width=(718/z)+'px'}}
 async function mailPdf(ref){const r=await DB.get('insp',ref);if(!r)return;const acts=(await DB.all('acts')).filter(a=>a.ref==ref);inspMail(r,acts);const M=LASTMAIL;
  toast('Preparing PDF…',1500);let blob;try{blob=await reportPdf(ref)}catch(e){toast('Could not make the PDF on this phone. Use Report / PDF instead.',4000);return}
- const file=new File([blob],ref+'.pdf',{type:'application/pdf'});
+ const fn=fileOf(r)+'.pdf',file=new File([blob],fn,{type:'application/pdf'});
  if(navigator.canShare&&navigator.canShare({files:[file]})){
   const cp=async v=>{try{await navigator.clipboard.writeText(v);toast('Copied '+v)}catch(e){}};await cp(ST.regEmail);
   modal(`<h3 style="margin-top:0">Send the report with PDF</h3><ol style="padding-left:18px;margin:0 0 12px"><li>Tap <b>Share</b> and pick <b>Outlook</b> or <b>Gmail</b>.</li><li><b>To:</b> paste <b>${esc(ST.regEmail)}</b> (already copied) <button class="chip" data-m="cto">Copy</button></li>${isEmail(ST.regCc)?`<li><b>Cc:</b> <b>${esc(ST.regCc)}</b> <button class="chip" data-m="ccc">Copy</button></li>`:''}<li>Check the subject starts with [HSE-REG], then tap Send.</li></ol><button class="btn big red" data-m="go">Share</button><button class="btn ghost" data-m="x" style="width:100%">Cancel</button>`,async(v,c)=>{if(v=='cto')return cp(ST.regEmail);if(v=='ccc')return cp(ST.regCc);if(v=='x')return c();c();
    try{await navigator.share({files:[file],title:M.subject,text:M.body});r.synced=true;r.via='email';r.pdfSent=true;await DB.put('insp',r);render()}catch(e){if(e.name!='AbortError')toast('Sharing failed: '+e.message,4000)}});
- }else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=ref+'.pdf';document.body.append(a);a.click();a.remove();
-  modal(`<h3 style="margin-top:0">PDF downloaded</h3><p><b>${esc(ref)}.pdf</b> is in your Downloads. Tap below to open the email, then attach that file and tap Send.</p><a class="btn big red" href="${esc('mailto:'+ST.regEmail+'?'+(isEmail(ST.regCc)?'cc='+ST.regCc+'&':'')+'subject='+encodeURIComponent(M.subject)+'&body='+encodeURIComponent(M.body))}" data-m="m">Open email</a>`,async(v,c)=>{r.synced=true;r.via='email';await DB.put('insp',r);setTimeout(()=>{c();render()},400)})}}
+ }else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.append(a);a.click();a.remove();
+  modal(`<h3 style="margin-top:0">PDF downloaded</h3><p><b>${esc(fn)}</b> is in your Downloads. Tap below to open the email, then attach that file and tap Send.</p><a class="btn big red" href="${esc('mailto:'+ST.regEmail+'?'+(isEmail(ST.regCc)?'cc='+ST.regCc+'&':'')+'subject='+encodeURIComponent(M.subject)+'&body='+encodeURIComponent(M.body))}" data-m="m">Open email</a>`,async(v,c)=>{r.synced=true;r.via='email';await DB.put('insp',r);setTimeout(()=>{c();render()},400)})}}
 function inspMail(r,acts){const p=payload(r,acts);delete p.answers;delete p.rows;p.files=[];return mailHref(`${r.formId} ${r.ref}`,[`${r.formId} ${r.formTitle}`,`Ref ${r.ref}`,`${fmtD(r.date)} ${r.time} · ${[r.area,r.location].filter(Boolean).join(' – ')}`,`Inspector: ${r.inspector} (${r.empId})`,`Result: ${r.counts.pass} passed, ${r.counts.fail} findings, ${r.counts.na} N/A`,...acts.map((a,i)=>`${i+1}. ${a.item}${a.finding?' – '+a.finding:''} (due ${fmtD(a.due)})`)],p)}
 function actMail(a){return mailHref(`Action ${a.id} ${a.status}`,[`Corrective action ${a.id}: ${a.status}`,a.item,a.closeNote?'Action taken: '+a.closeNote:''],{type:'action_update',...actPayload(a),files:[]})}
 const HOOK=()=>{const v=(ST.hook||'').trim();return /^https:\/\/(script\.google\.com\/macros\/s\/[^/]+\/exec|[^/]*(logic\.azure\.com|powerplatform\.com|powerautomate\.com))/i.test(v)?v:''};
