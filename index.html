@@ -913,7 +913,7 @@ const careCats=CARE.q.category.ch.map(en);
 /* ---------- storage ---------- */
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 /* IT / admin: paste the Power Automate URL and register link here once, so officers don't need to. */
-const APP_VER='v2.6 · 19 Dec 2026';
+const APP_VER='v2.7 · 20 Dec 2026';
 const PRESET={regEmail:'Mohammed.Hasheem@zamilshipyards.com',regCc:'Sandy.Adan@zamilshipyards.com',presetVer:2,hook:'https://script.google.com/macros/s/AKfycbzUZBZjJFKp4bPKzbydUKvR2IWnLbWE7rxKLFsk60l2RTnRQC605q950b8PahdRaRJxjQ/exec',regLink:'',adminPin:'166542'};
 let ST=LS.get('hse.settings',{});ST=Object.assign({profile:{},regEmail:PRESET.regEmail,hook:PRESET.hook,careUrl:CARE.url,regLink:PRESET.regLink,sendPhotos:true,process:'',project:'',perFinding:true},ST);
 if((ST.presetVer||0)<PRESET.presetVer){ST.regEmail=PRESET.regEmail;ST.regCc=PRESET.regCc;ST.presetVer=PRESET.presetVer;LS.set('hse.settings',ST)}
@@ -1169,7 +1169,7 @@ function payload(r,acts){const ph=ST.sendPhotos;const f=byId[r.formId];
  answers:items(f).map(it=>({section:it.sec,item:it.t,result:r.ans[it.k]?.v||'',remark:r.ans[it.k]?.c||''})),
  rows:(f.tb||[]).flatMap((tb,ti)=>r.rows[ti].map(row=>({table:tb.n,values:tb.c.map((c,ci)=>`${parseC(c).label}: ${row[ci]||''}`).join(' | ')}))),
  actions:acts.map(actPayload),
- files:ph?[...(r.sig?[{name:r.ref+'_signature.png',content:r.sig.split(',')[1]}]:[]),...(r.sig2?[{name:r.ref+'_signature2.png',content:r.sig2.split(',')[1]}]:[]),...r.photos.map((p,i)=>({name:`${r.ref}_photo${i+1}.jpg`,content:p.split(',')[1]})),...acts.flatMap(a=>a.photos.map((p,i)=>({name:`${a.id}_finding${i+1}.jpg`,content:p.split(',')[1]})))]:[]}}
+ files:ph?[...r.photos.map((p,i)=>({name:`${r.ref}_photo${i+1}.jpg`,content:p.split(',')[1]})),...acts.flatMap(a=>a.photos.map((p,i)=>({name:`${a.id}_finding${i+1}.jpg`,content:p.split(',')[1]})))]:[]}}
 /* report file name: DDMMYY_HSE-DT-xxx_FormNameCamel_EmployeeID */
 function fileBase(r){const d=(r.date||'').split('-');const dd=d.length==3?d[2]+d[1]+d[0].slice(2):'';const nm=(r.formTitle||'').split(/[^A-Za-z0-9]+/).filter(Boolean).map(w=>w[0].toUpperCase()+w.slice(1)).join('');return [dd,r.formId,nm,(r.empId||'').replace(/\D/g,'')].filter(Boolean).join('_')}
 const fileOf=r=>r.file||fileBase(r);
