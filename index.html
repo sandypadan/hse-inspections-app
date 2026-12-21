@@ -132,6 +132,8 @@ textarea.in{min-height:84px;resize:vertical}
 #print .sg td{width:50%;height:22mm;font-size:8.5pt}#print .sg img{max-height:16mm;max-width:100%;display:block}
 #print .pg{display:flex;flex-direction:column}#print .df{margin-top:auto;padding-top:8px;font-family:Calibri,Carlito,'Segoe UI',Arial,sans-serif}#print .df .r1{display:grid;grid-template-columns:1fr 1fr 1fr;text-align:center;border-top:1px solid #f00;border-bottom:1px solid #f00;font-size:9pt;padding:2px 0}#print .df .r2{background:#f00;color:#fff;text-align:center;font-size:8pt;padding:1px 0;border-left:1px solid #7030a0;border-right:1px solid #7030a0}
 #print *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#print.preview{display:block;position:fixed;inset:0;left:0;z-index:60;overflow:auto;background:#5b6b77;padding:8px 8px 120px}#print.preview .pg{background:#fff;margin:0 auto;box-shadow:0 2px 12px rgba(0,0,0,.4)}#pvbar{position:fixed;left:0;right:0;bottom:0;z-index:61;background:var(--card);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}#pvbar .pvt{font-size:13px;color:var(--mut);margin-bottom:8px;text-align:center}#pvbar .in2{display:flex;gap:10px}#pvbar .btn{flex:1}
+@media print{#print.preview{position:static;zoom:1!important;padding:0;background:#fff;overflow:visible}}
 @media print{body>*:not(#print){display:none!important}#print{display:block}@page{size:A4;margin:10mm}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -917,7 +919,7 @@ const careCats=CARE.q.category.ch.map(en);
 /* ---------- storage ---------- */
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 /* IT / admin: paste the Power Automate URL and register link here once, so officers don't need to. */
-const APP_VER='v2.8 · 20 Dec 2026';
+const APP_VER='v2.9 · 21 Dec 2026';
 const PRESET={regEmail:'Mohammed.Hasheem@zamilshipyards.com',regCc:'Sandy.Adan@zamilshipyards.com',presetVer:2,hook:'https://script.google.com/macros/s/AKfycbzUZBZjJFKp4bPKzbydUKvR2IWnLbWE7rxKLFsk60l2RTnRQC605q950b8PahdRaRJxjQ/exec',regLink:'',adminPin:'166542'};
 let ST=LS.get('hse.settings',{});ST=Object.assign({profile:{},regEmail:PRESET.regEmail,hook:PRESET.hook,careUrl:CARE.url,regLink:PRESET.regLink,sendPhotos:true,process:'',project:'',perFinding:true},ST);
 if((ST.presetVer||0)<PRESET.presetVer){ST.regEmail=PRESET.regEmail;ST.regCc=PRESET.regCc;ST.presetVer=PRESET.presetVer;LS.set('hse.settings',ST)}
@@ -1008,7 +1010,7 @@ VIEWS.form=async()=>{
  app.innerHTML=h;
  its.forEach(drawQ);(F.tb||[]).forEach((t,ti)=>drawTb(ti));drawPh('_all');drawProg();
  sigPad($('#sig'),'sig');sigPad($('#sig2'),'sig2');
- foot.innerHTML=`<div class="foot"><div class="in2"><button class="btn sec" data-act="save">Save draft</button><button class="btn" data-act="submit">Review & submit</button></div></div>`;
+ foot.innerHTML=`<div class="foot"><div class="in2"><button class="btn sec" data-act="save">Save draft</button><button class="btn sec" data-act="preview">Preview</button><button class="btn" data-act="submit">Submit</button></div></div>`;
 };
 function drawQ(it){const el=$('#q'+it.k.replace('.','_'));if(!el)return;const a=D.ans[it.k]||{};const sc=scaleOf(it);const cls=a.v?(it.val?'pass':(sc.find(s=>s[0]==a.v)||[])[1]):'';el.className='q '+({p:'pass',x:'fail',n:'na',pass:'pass'}[cls]||'');
  const fail=cls=='x';const show=fail||a.open||a.c||(a.ph||[]).length;
@@ -1036,7 +1038,7 @@ async function submit(){
  const probs=[];if(miss.length)probs.push(`${miss.length} item${miss.length>1?'s are':' is'} not answered.`);if(noC.length)probs.push(`${noC.length} finding${noC.length>1?'s have':' has'} no comment describing the problem.`);if(!D.sig)probs.push('Your signature is missing.');if(!D.gen.location&&!D.gen.area)probs.push('Location / area is empty.');
  if(probs.length){const hardStop=!D.sig;const m=modal(`<h3 style="margin-top:0">Before you submit</h3><ul>${probs.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>${hardStop?'<p>Please sign at the bottom of the form.</p><button class="btn big" data-m="fix">Go to signature</button>':`<div class="row2"><button class="btn sec" data-m="fix">Go back and fix</button><button class="btn" data-m="go">Submit anyway</button></div>`}`,(v,c)=>{c();if(v=='go')finalize();else{const t=!D.sig?$('#sig'):miss.length?$('#q'+miss[0].k.replace('.','_')):noC.length?$('#q'+noC[0].k.replace('.','_')):$('[data-g=area]');t?.scrollIntoView({behavior:'smooth',block:'center'})}});return}
  finalize()}
-async function finalize(){
+function buildRec(){
  const p=ST.profile,d=JSON.parse(JSON.stringify(D)),g=d.gen;if(LOCKED()){g.inspector=p.name;g.empId=p.empId}
  const ini=(g.inspector||'XX').split(/\s+/).map(w=>w[0]).join('').slice(0,3).toUpperCase();
  const ref=`${F.id.replace('HSE-','')}-${g.date.replace(/-/g,'')}-${uid()}`;
@@ -1044,13 +1046,22 @@ async function finalize(){
  const cnt={total:its.length,pass:0,fail:fs.length,na:0};its.forEach(i=>{const a=d.ans[i.k];const c=a?.v&&(scaleOf(i).find(s=>s[0]==a.v)||[])[1];if(c=='p')cnt.pass++;if(c=='n')cnt.na++});
  const rec={id:ref,ref,formId:F.id,formTitle:F.t,date:g.date,time:g.time,location:g.location,area:g.area,process:g.process,project:g.project,inspector:g.inspector,empId:g.empId,position:p.position||'',fields:d.fields,ans:d.ans,rows:d.rows,comments:d.comments,photos:d.photos,sig:d.sig,sig2n:d.sig2n,sig2:d.sig2,counts:cnt,submitted:new Date().toISOString(),synced:false,findings:fs.map(f=>f.k)};
  const acts=fs.map((f,i)=>({id:`${ref}-${pad(i+1)}`,ref,formId:F.id,formTitle:F.t,section:f.sec,item:f.item,answer:f.ans,finding:f.c,photos:f.ph,priority:f.pr,location:[g.area,g.location].filter(Boolean).join(' – '),date:g.date,inspector:g.inspector,dept:'',owner:'',due:addDays(g.date,f.pr=='High'?2:f.pr=='Low'?14:7),status:'Open',closeNote:'',closePhotos:[],closedOn:'',dirty:false,careCat:F.care||'Work Environment',care:f.care}));
+ return{rec,acts}}
+
+async function preview(){const t=buildRec();t.rec.ref='Assigned when submitted';await renderReport(null,t);const P=$('#print');P.classList.add('preview');
+ const fit=()=>{P.style.zoom='';const w=P.firstElementChild.getBoundingClientRect().width||740;P.style.zoom=Math.min(1,(innerWidth-16)/w).toFixed(3)};fit();
+ const bar=document.createElement('div');bar.id='pvbar';bar.innerHTML=`<div class="pvt">Preview – check the report before submitting</div><div class="in2"><button class="btn sec" data-pv="x">Back to edit</button><button class="btn" data-pv="s">Submit</button></div>`;document.body.append(bar);
+ const close=()=>{P.classList.remove('preview');P.style.zoom='';bar.remove();removeEventListener('popstate',close);removeEventListener('resize',fit)};
+ addEventListener('resize',fit);addEventListener('popstate',close);
+ bar.addEventListener('click',e=>{const b=e.target.closest('[data-pv]');if(!b)return;close();if(b.dataset.pv=='s')submit()})}
+async function finalize(){const {rec,acts}=buildRec();
  {const base=fileBase(rec),same=(await DB.all('insp')).filter(x=>x.ref!=rec.ref&&fileBase(x)==base).length;rec.file=same?base+'_'+(same+1):base}await DB.put('insp',rec);for(const a of acts)await DB.put('acts',a);
  const cards=[];const ca=acts.filter(a=>a.care);
  if(ca.length){if(ST.perFinding)ca.forEach(a=>cards.push(cardFrom(rec,[a])));else cards.push(cardFrom(rec,ca))}
  for(const c of cards)await DB.put('cards',c);
  await DB.del('drafts',F.id);D=null;
  syncOne(rec).then(()=>{if(VIEW.v=='done')render()});
- go('done',{ref},true)}
+ go('done',{ref:rec.ref},true)}
 function cardFrom(rec,acts){const p=ST.profile;const a0=acts[0];
  const obs=acts.length==1?`${rec.formTitle} (${rec.formId}) – ${a0.section}: "${a0.item}" marked ${a0.answer}. ${a0.finding}${a0.finding&&!/[.!?]$/.test(a0.finding)?'.':''}`.trim():`${rec.formTitle} (${rec.formId}) at ${a0.location}: ${acts.length} findings – `+acts.map((a,i)=>`${i+1}) ${a.item}${a.finding?': '+a.finding:''}`).join('; ');
  return{id:'CARE-'+(acts.length==1?a0.id:rec.ref),src:rec.ref,acts:acts.map(a=>a.id),status:'To submit',created:new Date().toISOString(),
@@ -1140,7 +1151,7 @@ VIEWS.settings=async()=>{setHead('Settings','',true);const p=ST.profile;
  <div class="card"><h4>Data on this phone</h4><div class="tools"><button class="chip" data-act="backup">Back up all data</button><button class="chip" data-act="restore">Restore backup</button><button class="chip" data-act="wipe" style="color:var(--red)">Delete all data</button></div><p class="mini"><b>App version ${APP_VER}</b></p><p class="mini">Inspections are kept on this phone even when offline and are sent to the register when a connection is available.</p></div>`};
 
 /* ---------- report ---------- */
-async function renderReport(ref){const r=await DB.get('insp',ref),f=byId[r.formId],acts=(await DB.all('acts')).filter(a=>a.ref==ref);
+async function renderReport(ref,tmp){const r=tmp?tmp.rec:await DB.get('insp',ref),f=byId[r.formId],acts=tmp?tmp.acts:(await DB.all('acts')).filter(a=>a.ref==ref);
  const dc=DOC[r.formId]||[],its=items(f),two=its.length>22,phs=[];
  let h=`<table class="inf"><tr><th>Report ref</th><td>${esc(r.ref)}</td><th>Date / time</th><td>${fmtD(r.date)} ${esc(r.time)}</td></tr><tr><th>Location</th><td>${esc([r.area,r.location].filter(Boolean).join(' – '))}</td><th>Process / project</th><td>${esc([r.process,r.project].filter(Boolean).join(' / '))}</td></tr><tr><th>Inspected by</th><td colspan="3">${esc(r.inspector)} (${esc(r.empId)})${r.position?' – '+esc(r.position):''}</td></tr>`;
  const fl=Object.entries(r.fields).filter(([k,v])=>v);for(let x=0;x<fl.length;x+=2)h+=`<tr><th>${esc(fl[x][0])}</th><td ${fl[x+1]?'':'colspan="3"'}>${esc(fl[x][1])}</td>${fl[x+1]?`<th>${esc(fl[x+1][0])}</th><td>${esc(fl[x+1][1])}</td>`:''}</tr>`;
@@ -1258,6 +1269,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  case 'delrow':{D.rows[+b.dataset.t].splice(+b.dataset.r,1);drawTb(+b.dataset.t);saveDraft();break}
  case 'save':D.saved=Date.now();await DB.put('drafts',D);toast('Draft saved on this phone');break;
  case 'discard':if(await ask('Discard this draft? Everything you entered will be lost.','Discard')){await DB.del('drafts',F.id);D=null;go('home',{},true)}break;
+ case 'preview':preview();break;
  case 'submit':submit();break;
  case 'print':printReport(b.dataset.ref);break;case 'mailpdf':mailPdf(b.dataset.ref);break;
  case 'sharetxt':shareTxt(b.dataset.ref);break;
